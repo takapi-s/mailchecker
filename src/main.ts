@@ -136,7 +136,8 @@ function saveLastRunAt(date: Date): void {
 }
 
 function fetchRecentMessages(since: Date): GmailMessage[] {
-  const query = `newer_than:1d`;
+  // 過去1日以内かつ「プロモーション」「ソーシャル」タブを除外
+  const query = 'newer_than:1d -category:promotions -category:social';
   const threads = GmailApp.search(query, 0, 100);
   const messages: GmailMessage[] = [];
 
