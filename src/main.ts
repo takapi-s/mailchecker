@@ -351,21 +351,55 @@ function loadTaskCandidates(): TaskCandidate[] {
 
 function postDiscordApprovalRequests(candidates: TaskCandidate[]): void {
   const webhookUrl = getRequiredScriptProperty(SCRIPT_PROP_KEYS.DISCORD_WEBHOOK_URL);
-  const baseUrl = ScriptApp.getService().getUrl();
+  const scriptUrl = ScriptApp.getService().getUrl();
+  const props = PropertiesService.getScriptProperties();
+  const configuredBaseUrl = props.getProperty("APP_BASE_URL");
+  const baseUrl = scriptUrl || configuredBaseUrl;
+
+  if (!baseUrl) {
+    console.error(
+      'Base URL for approval links is not configured. Deploy this script as a Web App or set "APP_BASE_URL" in Script Properties.'
+    );
+    return;
+  }
 
   candidates.forEach(candidate => {
     const approveUrl = `${baseUrl}?action=approve&taskId=${encodeURIComponent(candidate.taskId)}`;
     const rejectUrl = `${baseUrl}?action=reject&taskId=${encodeURIComponent(candidate.taskId)}`;
 
-    const lines: string[] = [];
-    lines.push(`件名: ${candidate.subject}`);
-    lines.push(`分類: ${candidate.classification.type}`);
-    lines.push(`概要: ${candidate.summary.one_line}`);
-    lines.push("");
-    lines.push(`[✅ カレンダーに登録](${approveUrl})  |  [🚫 スキップ](${rejectUrl})`);
+    const embed = {
+      title: candidate.subject,
+      description: candidate.summary.one_line,
+      fields: [
+        {
+          name: "分類",
+          value: candidate.classification.type,
+          inline: true
+        }
+      ]
+    };
 
     const payload = {
-      content: lines.join("\n")
+      embeds: [embed],
+      components: [
+        {
+          type: 1, // ACTION_ROW
+          components: [
+            {
+              type: 2, // BUTTON
+              style: 5, // LINK style
+              label: "✅ カレンダーに登録",
+              url: approveUrl
+            },
+            {
+              type: 2, // BUTTON
+              style: 5, // LINK style
+              label: "🚫 スキップ",
+              url: rejectUrl
+            }
+          ]
+        }
+      ]
     };
 
     const params: GoogleAppsScript.URL_Fetch.URLFetchRequestOptions = {
